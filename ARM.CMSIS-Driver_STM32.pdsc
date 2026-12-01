@@ -17,6 +17,12 @@
       Active development ...
       Ethernet MAC driver:
        - Fixed TX buffer overflow and failed transmission recovery
+      MCI driver:
+       - Corrected bus clock divider limits and rounding
+       - Corrected block-size validation to reject non-power-of-two sizes in block transfer mode
+       - Corrected command handling to clear the stale data transfer flag
+       - Corrected power-off handling to clear the bus setup flag
+       - Corrected propagation of data transfer setup errors
     </release>
   </releases>
 
@@ -95,7 +101,7 @@
         <file category="source"  name="Drivers/I2C_STM32.c"/>
       </files>
     </component>
-    <component Cvendor="Keil" Cclass="CMSIS Driver" Cgroup="MCI"          Capiversion="2.4.0" Cversion="3.2.0" condition="CMSIS Driver requirements">
+    <component Cvendor="Keil" Cclass="CMSIS Driver" Cgroup="MCI"          Capiversion="2.4.0" Cversion="3.3.0" condition="CMSIS Driver requirements">
       <description>MCI Driver for STM32 devices</description>
       <RTE_Components_h>  <!-- the following content goes into file 'RTE_Components.h' -->
         #define RTE_Drivers_MCI1                /* Driver MCI1 */
