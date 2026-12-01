@@ -127,6 +127,14 @@ $(document).ready(function(){initNavTree('mci_stm32.html',''); initResizable(); 
 <div class="textblock"><h1><a class="anchor" id="autotoc_md27"></a>
 Revision History</h1>
 <ul>
+<li>Version 3.3<ul>
+<li>Corrected bus clock divider limits and rounding</li>
+<li>Corrected block-size validation to reject non-power-of-two sizes in block transfer mode</li>
+<li>Corrected command handling to clear the stale data transfer flag</li>
+<li>Corrected power-off handling to clear the bus setup flag</li>
+<li>Corrected propagation of data transfer setup errors</li>
+</ul>
+</li>
 <li>Version 3.2<ul>
 <li>Corrected bus clock divider return value when divider equals 1</li>
 </ul>
