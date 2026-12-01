@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024-2025 Arm Limited. All rights reserved.
+ * Copyright (c) 2024-2026 Arm Limited. All rights reserved.
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -17,8 +17,8 @@
  *
  * -----------------------------------------------------------------------------
  *
- * $Date:       3. February 2025
- * $Revision:   V3.2
+ * $Date:       1. December 2026
+ * $Revision:   V3.3
  *
  * Project:     MCI Driver for STMicroelectronics STM32 devices
  *
@@ -29,6 +29,12 @@
 
 # Revision History
 
+- Version 3.3
+  - Corrected bus clock divider limits and rounding
+  - Corrected block-size validation to reject non-power-of-two sizes in block transfer mode
+  - Corrected command handling to clear the stale data transfer flag
+  - Corrected power-off handling to clear the bus setup flag
+  - Corrected propagation of data transfer setup errors
 - Version 3.2
   - Corrected bus clock divider return value when divider equals 1
 - Version 3.1
@@ -178,7 +184,7 @@ This driver requires the following configuration in CubeMX:
 #endif
 
 /* Driver Version */
-#define ARM_MCI_DRV_VERSION             ARM_DRIVER_VERSION_MAJOR_MINOR(3,2)
+#define ARM_MCI_DRV_VERSION             ARM_DRIVER_VERSION_MAJOR_MINOR(3,3)
 
 
 /**
