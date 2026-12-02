@@ -23,6 +23,8 @@
        - Corrected command handling to clear the stale data transfer flag
        - Corrected power-off handling to clear the bus setup flag
        - Corrected propagation of data transfer setup errors
+      USB Device driver:
+       - Fixed endpoint FIFO configuration for devices using HAL_PCDEx_SetTxFiFo/HAL_PCDEx_SetRxFiFo functions
     </release>
   </releases>
 
@@ -160,7 +162,7 @@
         <file category="source"  name="Drivers/USART_STM32.c"/>
       </files>
     </component>
-    <component Cvendor="Keil" Cclass="CMSIS Driver" Cgroup="USB Device"   Capiversion="2.3.0" Cversion="3.3.0" condition="CMSIS Driver requirements">
+    <component Cvendor="Keil" Cclass="CMSIS Driver" Cgroup="USB Device"   Capiversion="2.3.0" Cversion="3.4.0" condition="CMSIS Driver requirements">
       <description>USB Device Driver for STM32 devices</description>
       <RTE_Components_h>  <!-- the following content goes into file 'RTE_Components.h' -->
         #define RTE_Drivers_USBD0               /* Driver USBD0 */

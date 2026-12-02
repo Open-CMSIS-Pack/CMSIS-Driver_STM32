@@ -17,8 +17,8 @@
  *
  * -----------------------------------------------------------------------------
  *
- * $Date:       2. September 2026
- * $Revision:   V3.3
+ * $Date:       1. December 2026
+ * $Revision:   V3.4
  *
  * Project:     USB Device Driver for STMicroelectronics STM32 devices
  *
@@ -29,6 +29,8 @@
 
 # Revision History
 
+- Version 3.4
+  - Fixed endpoint FIFO configuration for devices using HAL_PCDEx_SetTxFiFo/HAL_PCDEx_SetRxFiFo functions
 - Version 3.3
   - Added support for devices with high-speed internal phy (STM32H5)
 - Version 3.2
@@ -224,7 +226,7 @@ This driver requires the following configuration in CubeMX:
 
 // Driver Version **************************************************************
                                                 //  CMSIS Driver API version           , Driver version
-static  const ARM_DRIVER_VERSION driver_version = { ARM_DRIVER_VERSION_MAJOR_MINOR(2,3), ARM_DRIVER_VERSION_MAJOR_MINOR(3,2) };
+static  const ARM_DRIVER_VERSION driver_version = { ARM_DRIVER_VERSION_MAJOR_MINOR(2,3), ARM_DRIVER_VERSION_MAJOR_MINOR(3,4) };
 // *****************************************************************************
 
 // Compile-time configuration **************************************************
@@ -510,41 +512,63 @@ static const RO_Info_t *USBD_GetInfo (const PCD_HandleTypeDef * const hpcd) {
 static int32_t USBDn_EndpointConfigureBuffer (const RO_Info_t * const ptr_ro_info, uint8_t ep_addr, uint8_t ep_type, uint16_t ep_max_packet_size) {
 
 #if (USBD_VARIANT_PMA == 0)             // If using HAL_PCDEx_SetTxFiFo and HAL_PCDEx_SetRxFiFo functions
-  uint16_t rx_fifo_size;
+  uint16_t fifo_size;
   uint16_t max_packet_size;
   uint8_t  ep_num;
 
   (void)ep_type;
 
-  if (EP_DIR(ep_addr) != 0U) {          // IN Endpoint
-    // IN endpoint
-    if (HAL_PCDEx_SetTxFiFo(ptr_ro_info->ptr_hpcd, EP_NUM(ep_addr), (ep_max_packet_size + 3U) / 4U) != HAL_OK) {
-      return ARM_DRIVER_ERROR_PARAMETER;
-    }
-  } else {                              // OUT Endpoint
-    max_packet_size = ptr_ro_info->ptr_rw_info->ep_info[0U][EP_OUT_INDEX].max_packet_size;
+  if (EP_DIR(ep_addr) == 0U) {          // OUT Endpoint
+    max_packet_size = 64U;
 
-    // Find largest max packet size
-    for (ep_num = 1U; ep_num < USBD_MAX_ENDPOINT_NUM; ep_num++) {
-      if (ep_num != ep_addr) {
-        if (max_packet_size < ptr_ro_info->ptr_rw_info->ep_info[ep_num][EP_OUT_INDEX].max_packet_size) {
-          max_packet_size = ptr_ro_info->ptr_rw_info->ep_info[ep_num][EP_OUT_INDEX].max_packet_size;
-        }
-      } else {
+    // Find OUT endpoints largest max packet size
+    for (ep_num = 0U; ep_num < USBD_MAX_ENDPOINT_NUM; ep_num++) {
+      if (ep_num == EP_NUM(ep_addr)) {
         if (max_packet_size < ep_max_packet_size) {
           max_packet_size = ep_max_packet_size;
+        }
+      } else {
+        if (max_packet_size < ptr_ro_info->ptr_rw_info->ep_info[ep_num][EP_OUT_INDEX].max_packet_size) {
+          max_packet_size = ptr_ro_info->ptr_rw_info->ep_info[ep_num][EP_OUT_INDEX].max_packet_size;
         }
       }
     }
 
-    // Calculate Rx FIFO size:
-    // = (5 * number of control endpoints + 8) + ((largest USB packet used / 4) + 1 for status information) +
-    //   (2 * number of OUT endpoints) + 1 for Global NAK
-    // = (5 * 1 * 8) + ((max_packet_size + 3) /4) + 1 + (2 * USBD_MAX_ENDPOINT_NUM) + 1
+    // Calculate required Rx FIFO size and update FIFO configuration
+    // = ((5 * number of control endpoints) + 8) + ((largest USB packet used / 4) + 1 for status information) + (2 * number of OUT endpoints) + 1 for Global NAK
+    // = ((5 * 1) + 8) + ((max_packet_size + 3) /4) + 1 + (2 * USBD_MAX_ENDPOINT_NUM) + 1
     // = 15 + ((max_packet_size + 3) /4) + (2 * USBD_MAX_ENDPOINT_NUM)
-    rx_fifo_size = 15U + ((ep_max_packet_size + 3U) / 4U) + (2U * USBD_MAX_ENDPOINT_NUM);
-    if (HAL_PCDEx_SetRxFiFo(ptr_ro_info->ptr_hpcd, rx_fifo_size) != HAL_OK) {
+    fifo_size = 15U + ((max_packet_size + 3U) / 4U) + (2U * USBD_MAX_ENDPOINT_NUM);
+    if (HAL_PCDEx_SetRxFiFo(ptr_ro_info->ptr_hpcd, fifo_size) != HAL_OK) {
       return ARM_DRIVER_ERROR_PARAMETER;
+    }
+  }
+
+  // Reconfigure all Tx FIFOs in ascending order.
+  // HAL_PCDEx_SetTxFiFo(n) derives the offset from GRXFSIZ and the sizes of Tx FIFOs 0..n-1,
+  // therefore every FIFO has to be (re)written whenever the Rx FIFO or a lower Tx FIFO changes.
+  for (ep_num = 0U; ep_num < USBD_MAX_ENDPOINT_NUM; ep_num++) {
+    max_packet_size = 0U;
+
+    if ((EP_DIR(ep_addr) != 0U) && (ep_num == EP_NUM(ep_addr))) {
+      if (max_packet_size < ep_max_packet_size) {
+        max_packet_size = ep_max_packet_size;
+      }
+    } else {
+      if (max_packet_size < ptr_ro_info->ptr_rw_info->ep_info[ep_num][EP_IN_INDEX].max_packet_size) {
+        max_packet_size = ptr_ro_info->ptr_rw_info->ep_info[ep_num][EP_IN_INDEX].max_packet_size;
+      }
+    }
+
+    // Calculate required Tx FIFO size and update FIFO configuration
+    if (max_packet_size != 0U) {
+      fifo_size = (max_packet_size + 3U) / 4U;
+      if (fifo_size < 16U) {
+        fifo_size = 16U;                // Minimum Tx FIFO depth required by the OTG core
+      }
+      if (HAL_PCDEx_SetTxFiFo(ptr_ro_info->ptr_hpcd, ep_num, fifo_size) != HAL_OK) {
+        return ARM_DRIVER_ERROR_PARAMETER;
+      }
     }
   }
 #else                                   // If using HAL_PCDEx_PMAConfig function
