@@ -17,8 +17,8 @@
  *
  * -----------------------------------------------------------------------------
  *
- * $Date:       14. May 2026
- * $Revision:   V3.3
+ * $Date:       4. December 2026
+ * $Revision:   V3.7
  *
  * Project:     Ethernet MAC Driver header for STMicroelectronics STM32 devices
  *

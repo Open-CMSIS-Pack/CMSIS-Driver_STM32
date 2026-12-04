@@ -16,6 +16,8 @@
     <release version="1.5.1-dev">
       Active development ...
       Ethernet MAC driver:
+       - Fixed TX buffer ownership initialization during power-up
+       - Fixed Gigabit link speed configuration
        - Fixed TX buffer overflow and failed transmission recovery
       MCI driver:
        - Corrected bus clock divider limits and rounding
@@ -63,7 +65,7 @@
 
   <components>
     <!-- CMSIS Drivers -->
-    <component Cvendor="Keil" Cclass="CMSIS Driver" Cgroup="Ethernet MAC" Capiversion="2.3.0" Cversion="3.6.0" condition="CMSIS Driver requirements">
+    <component Cvendor="Keil" Cclass="CMSIS Driver" Cgroup="Ethernet MAC" Capiversion="2.3.0" Cversion="3.7.0" condition="CMSIS Driver requirements">
       <description>Ethernet MAC Driver for STM32 devices</description>
       <RTE_Components_h>  <!-- the following content goes into file 'RTE_Components.h' -->
         #define RTE_Drivers_ETH_MAC0            /* Driver ETH_MAC0 */
