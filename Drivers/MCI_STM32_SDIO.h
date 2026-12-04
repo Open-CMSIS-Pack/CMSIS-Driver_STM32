@@ -249,26 +249,42 @@ void RX_DMA_Complete(struct __DMA_HandleTypeDef *hdma) {
   \brief Initialize MCI peripheral
 */
 __STATIC_INLINE void MCI_Init_Peripheral (MCI_RESOURCES *mci) {
-  (void)mci;
-
   arg = mci;
-
-  /* Set DMA callback function */
-  hdma_sdio_rx.XferCpltCallback  = &RX_DMA_Complete;
 }
 
 /**
   \brief Reset MCI peripheral
 */
 __STATIC_INLINE void MCI_Reset_Peripheral (MCI_RESOURCES *mci) {
-  (void)mci;
+#if defined(STM32F1)
+  /* STM32F1 has no SDIO reset bit. Shut down before MSP deinitialization gates the clock. */
+  if ((mci->reg == SDIO) && __HAL_RCC_SDIO_IS_CLK_ENABLED()) {
+    mci->reg->MASK  = 0U;
+    mci->reg->CMD   = 0U;
+    mci->reg->DCTRL = 0U;
 
+    if (HAL_DMA_GetState(&hdma_sdio_rx) == HAL_DMA_STATE_BUSY) {
+      (void)HAL_DMA_Abort(&hdma_sdio_rx);
+    }
+    if (HAL_DMA_GetState(&hdma_sdio_tx) == HAL_DMA_STATE_BUSY) {
+      (void)HAL_DMA_Abort(&hdma_sdio_tx);
+    }
+
+    mci->reg->ARG    = 0U;
+    mci->reg->DTIMER = 0U;
+    mci->reg->DLEN   = 0U;
+    mci->reg->CLKCR  = 0U;
+    mci->reg->POWER  = 0U;
+    mci->reg->ICR    = MCI_IT_CLR_Msk | SDIO_ICR_STBITERRC | SDIO_ICR_CEATAENDC;
+  }
+#else
   /* Reset/Dereset SDIO peripheral */
   if (mci->reg == SDIO) {
     __HAL_RCC_SDIO_FORCE_RESET();
     __NOP(); __NOP(); __NOP(); __NOP();
     __HAL_RCC_SDIO_RELEASE_RESET();
   }
+#endif
 }
 
 /**
@@ -315,6 +331,9 @@ __STATIC_INLINE uint32_t MCI_Get_ClockDivider (MCI_RESOURCES *mci) {
   \brief Enable MCI peripheral output clock
 */
 __STATIC_INLINE void MCI_Enable_ClockOutput (MCI_RESOURCES *mci) {
+  /* Restore the RX completion callback after MSP reinitializes DMA. */
+  hdma_sdio_rx.XferCpltCallback = &RX_DMA_Complete;
+
   mci->reg->POWER |= SDIO_POWER_PWRCTRL;
   mci->reg->CLKCR |= SDIO_CLKCR_CLKEN;
 }
