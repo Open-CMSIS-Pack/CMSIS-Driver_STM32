@@ -554,10 +554,14 @@ __STATIC_INLINE int32_t MCI_Abort_DTransfer (MCI_RESOURCES *mci) {
   /* Disable DMA and clear data transfer bit */
   mci->reg->DCTRL &= ~(SDIO_DCTRL_DMAEN | SDIO_DCTRL_DTEN);
 
-  if (HAL_DMA_Abort (&hdma_sdio_rx) != HAL_OK) {
+  if ((HAL_DMA_GetState(&hdma_sdio_rx) == HAL_DMA_STATE_BUSY) &&
+      (HAL_DMA_Abort(&hdma_sdio_rx) != HAL_OK) &&
+      (HAL_DMA_GetError(&hdma_sdio_rx) != HAL_DMA_ERROR_NO_XFER)) {
     status = ARM_DRIVER_ERROR;
   }
-  if (HAL_DMA_Abort (&hdma_sdio_tx) != HAL_OK) {
+  if ((HAL_DMA_GetState(&hdma_sdio_tx) == HAL_DMA_STATE_BUSY) &&
+      (HAL_DMA_Abort(&hdma_sdio_tx) != HAL_OK) &&
+      (HAL_DMA_GetError(&hdma_sdio_tx) != HAL_DMA_ERROR_NO_XFER)) {
     status = ARM_DRIVER_ERROR;
   }
 
