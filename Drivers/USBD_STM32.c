@@ -1195,9 +1195,28 @@ static int32_t USBDn_EndpointTransferAbort (const RO_Info_t * const ptr_ro_info,
   \return      Frame Number
 */
 static uint16_t USBDn_GetFrameNumber (const RO_Info_t * const ptr_ro_info) {
-  (void)ptr_ro_info;
+  if (ptr_ro_info->ptr_rw_info->drv_status.powered == 0U) {
+    return 0U;
+  }
 
+#if (USBD_VARIANT_PMA == 1)
+  return (uint16_t)(ptr_ro_info->ptr_hpcd->Instance->FNR & USB_FNR_FN);
+#else
+  uintptr_t USBx_BASE = (uintptr_t)ptr_ro_info->ptr_hpcd->Instance;
+  uint32_t  dsts      = USBx_DEVICE->DSTS;
+  uint32_t  speed     = dsts & USB_OTG_DSTS_ENUMSPD;
+  uint32_t  sof       = (dsts & USB_OTG_DSTS_FNSOF) >> USB_OTG_DSTS_FNSOF_Pos;
+
+  if (speed == DSTS_ENUMSPD_HS_PHY_30MHZ_OR_60MHZ) {
+    // USB 2.0 SOF packets carry bits 13:3 of the high-speed microframe number.
+    return (uint16_t)(sof >> 3U);
+  }
+  if ((speed == DSTS_ENUMSPD_FS_PHY_30MHZ_OR_60MHZ) ||
+      (speed == DSTS_ENUMSPD_FS_PHY_48MHZ)) {
+    return (uint16_t)(sof & 0x7FFU);
+  }
   return 0U;
+#endif
 }
 
 // HAL callback functions ******************************************************
