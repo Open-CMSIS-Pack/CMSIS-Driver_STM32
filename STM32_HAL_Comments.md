@@ -32,11 +32,14 @@
 
 1.  no way to **retrieve size of received Ethernet frame**
 2.  no way to **enable/disable the transmitter or receiver**
-3.  no support for MAC address filter
-4.  no way to flush data (Rx/Tx) buffer
-5.  no support for sleep mode (wait for Magic packet)
-6.  no way to disable VLAN filter
-7.  no support for Precision Time Protocol (PTP)
+3.  no way to flush data (Rx/Tx) buffer
+4.  no support for sleep mode (wait for Magic packet)
+5.  no way to disable VLAN filter
+6.  no support for Precision Time Protocol (PTP)
+7.  **HAL_ETH_SetMACFilterConfig** on STM32N6 clears VLAN filtering (VTFE),
+    IP filtering (IPFE), and drop non-TCP/UDP (DNTU) settings because
+    these fields are missing from the configuration structure (`defect`)
+    - [Register mask](https://github.com/STMicroelectronics/stm32n6xx-hal-driver/blob/d3df886c967759b4f803795136d9bde2ef070cd5/Src/stm32n6xx_hal_eth.c#L200) and [filter setter](https://github.com/STMicroelectronics/stm32n6xx-hal-driver/blob/d3df886c967759b4f803795136d9bde2ef070cd5/Src/stm32n6xx_hal_eth.c#L2670-L2694)
 
 ## GPIO
 
