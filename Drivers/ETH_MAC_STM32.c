@@ -1004,6 +1004,14 @@ static int32_t ETH_MAC_Control (uint32_t control, uint32_t arg) {
   if (g_state != HAL_OK) {
     return ARM_DRIVER_ERROR;
   }
+#ifdef STM32N6
+  // The HAL filter setter also clears VTFE, IPFE and DNTU on STM32N6.
+  MODIFY_REG(eth_mac0_ro_info.ptr_heth->Instance->MACPFR,
+             ETH_MACPFR_DBF | ETH_MACPFR_PM | ETH_MACPFR_PR,
+             ((eth_mac0_rw_info.mac_filter.BroadcastFilter == ENABLE) ? ETH_MACPFR_DBF : 0U) |
+             ((eth_mac0_rw_info.mac_filter.PassAllMulticast == ENABLE) ? ETH_MACPFR_PM : 0U) |
+             ((eth_mac0_rw_info.mac_filter.PromiscuousMode == ENABLE) ? ETH_MACPFR_PR : 0U));
+#else
   if (HAL_ETH_SetMACFilterConfig(eth_mac0_ro_info.ptr_heth, &eth_mac0_rw_info.mac_filter) != HAL_OK) {
     return ARM_DRIVER_ERROR;
   }
@@ -1012,6 +1020,7 @@ static int32_t ETH_MAC_Control (uint32_t control, uint32_t arg) {
     HAL_ETHEx_EnableVLANProcessing(eth_mac0_ro_info.ptr_heth);
   }
 #endif
+#endif  // STM32N6
   return ARM_DRIVER_OK;
 }
 
