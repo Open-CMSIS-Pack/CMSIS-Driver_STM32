@@ -555,7 +555,7 @@ __WEAK int32_t MCI_ReadWP (uint32_t instance) {
 */
 __WEAK int32_t MCI_CardPower (uint32_t instance, uint32_t voltage) {
   MCI_RESOURCES *mci = NULL;
-  int32_t rval;
+  GPIO_PinState pin_state;
 
 #if MCI1_ENABLE
   if (instance == 1U) { mci = &MCI1; }
@@ -568,25 +568,27 @@ __WEAK int32_t MCI_CardPower (uint32_t instance, uint32_t voltage) {
     return -1;
   }
 
-  /* Note: io->active holds MemoryCard_PWR_Pin_Active definition */
-  if ((voltage & ARM_MCI_POWER_VDD_3V3) || (voltage & ARM_MCI_POWER_VCCQ_3V3)) {
-    HAL_GPIO_WritePin (mci->io_pwr.port, mci->io_pwr.pin, mci->io_pwr.active);
+  /* The default GPIO selects one voltage. Power-off and independent rails
+     require a board-specific MCI_CardPower implementation. */
+  switch (voltage & (ARM_MCI_POWER_VDD_Msk | ARM_MCI_POWER_VCCQ_Msk)) {
+    case ARM_MCI_POWER_VDD_3V3:
+    case ARM_MCI_POWER_VCCQ_3V3:
+    case ARM_MCI_POWER_VDD_3V3 | ARM_MCI_POWER_VCCQ_3V3:
+      pin_state = (GPIO_PinState)mci->io_pwr.active;
+      break;
 
-    rval = 1;
-  }
-  else if ((voltage & ARM_MCI_POWER_VDD_1V8) || (voltage & ARM_MCI_POWER_VCCQ_1V8)) {
-    HAL_GPIO_WritePin (mci->io_pwr.port, mci->io_pwr.pin, !mci->io_pwr.active);
+    case ARM_MCI_POWER_VDD_1V8:
+    case ARM_MCI_POWER_VCCQ_1V8:
+    case ARM_MCI_POWER_VDD_1V8 | ARM_MCI_POWER_VCCQ_1V8:
+      pin_state = (mci->io_pwr.active == GPIO_PIN_SET) ? GPIO_PIN_RESET : GPIO_PIN_SET;
+      break;
 
-    rval = 1;
-  }
-  else if ((voltage & ARM_MCI_POWER_VDD_OFF) || (voltage & ARM_MCI_POWER_VCCQ_OFF)) {
-    rval = 1;
-  }
-  else {
-    rval = 0;
+    default:
+      return 0;
   }
 
-  return (rval);
+  HAL_GPIO_WritePin (mci->io_pwr.port, mci->io_pwr.pin, pin_state);
+  return 1;
 }
 
 
@@ -804,8 +806,11 @@ static int32_t CardPower (uint32_t voltage, MCI_RESOURCES *mci) {
 #endif
 
   val = MCI_CardPower(instance, voltage);
-
-  return (val);
+  switch (val) {
+    case  1: return ARM_DRIVER_OK;
+    case -1: return ARM_DRIVER_ERROR_UNSUPPORTED;
+    default: return ARM_DRIVER_ERROR;
+  }
 }
 
 
