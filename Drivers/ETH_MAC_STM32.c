@@ -17,8 +17,8 @@
  *
  * -----------------------------------------------------------------------------
  *
- * $Date:       25. November 2026
- * $Revision:   V3.6
+ * $Date:       4. December 2026
+ * $Revision:   V3.7
  *
  * Project:     Ethernet MAC Driver for STMicroelectronics STM32 devices
  *
@@ -29,6 +29,9 @@
 
 # Revision History
 
+- Version 3.7
+  - Fixed TX buffer ownership initialization during power-up
+  - Fixed Gigabit link speed configuration
 - Version 3.6
   - Fixed TX buffer overflow and failed transmission recovery
 - Version 3.5
@@ -277,7 +280,7 @@ In older HAL versions, the DMA descriptor sections were named **RxDecripSection*
 
 // Driver Version **************************************************************
                                                 //  CMSIS Driver API version           , Driver version
-static  const ARM_DRIVER_VERSION driver_version = { ARM_DRIVER_VERSION_MAJOR_MINOR(2,3), ARM_DRIVER_VERSION_MAJOR_MINOR(3,6) };
+static  const ARM_DRIVER_VERSION driver_version = { ARM_DRIVER_VERSION_MAJOR_MINOR(2,3), ARM_DRIVER_VERSION_MAJOR_MINOR(3,7) };
 // *****************************************************************************
 
 // Compile-time configuration **************************************************
