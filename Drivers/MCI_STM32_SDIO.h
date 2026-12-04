@@ -277,7 +277,11 @@ __STATIC_INLINE void MCI_Reset_Peripheral (MCI_RESOURCES *mci) {
 __STATIC_INLINE uint32_t MCI_Get_PeriphCLKFreq(MCI_RESOURCES *mci) {
   (void)mci;
 
+#if defined(STM32F1)
+  return (HAL_RCC_GetHCLKFreq());
+#else
   return (SDIOCLK);
+#endif
 }
 
 /**
