@@ -20,8 +20,10 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
-      - .github/workflows/build_drivers.yml
+      - '.github/workflows/build_drivers.yml'
       - '.ci/TestApp/**'
+      - '.ci/vcpkg-configuration.json'
+      - 'ARM.CMSIS-Driver_STM32.pdsc'
       - 'Drivers/**'
   push:
     branches: [main]
