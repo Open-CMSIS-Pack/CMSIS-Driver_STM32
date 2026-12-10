@@ -19,6 +19,8 @@
        - Fixed TX buffer ownership initialization during power-up
        - Fixed Gigabit link speed configuration
        - Fixed TX buffer overflow and failed transmission recovery
+      USART driver:
+       - Added optional receiver timeout event support
       MCI driver:
        - Corrected bus clock divider limits and rounding
        - Corrected block-size validation to reject non-power-of-two sizes in block transfer mode
@@ -135,7 +137,7 @@
         <file category="source"  name="Drivers/SPI_STM32.c"/>
       </files>
     </component>
-    <component Cvendor="Keil" Cclass="CMSIS Driver" Cgroup="USART"        Capiversion="2.4.0" Cversion="3.0.0" condition="CMSIS Driver requirements">
+    <component Cvendor="Keil" Cclass="CMSIS Driver" Cgroup="USART"        Capiversion="2.4.0" Cversion="3.1.0" condition="CMSIS Driver requirements">
       <description>USART Driver for STM32 devices</description>
       <RTE_Components_h> <!-- the following content goes into file 'RTE_Components.h' -->
         #define RTE_CMSIS_Driver_USART1         /* Driver USART1  */
