@@ -17,8 +17,8 @@
  *
  * -----------------------------------------------------------------------------
  *
- * $Date:       24. August 2024
- * $Revision:   V3.0
+ * $Date:       11. December 2026
+ * $Revision:   V3.1
  *
  * Project:     USART Driver for STMicroelectronics STM32 devices
  *
@@ -29,6 +29,8 @@
 
 # Revision History
 
+- Version 3.1
+  - Added optional receiver timeout event support
 - Version 3.0
   - Initial release
 
@@ -96,6 +98,7 @@ __Functional__ deviations:
   - SignalEvent:
     - Rx break detection and signaling is not supported by HAL.
     - Rx overflow detection does not work until Receive is started.
+    - Receiver timeout support is optional and depends on HAL and peripheral support.
 
 # CubeMX Configuration
 
@@ -113,6 +116,14 @@ This driver requires the following configuration in CubeMX:
 > **Notes**
 >
 > - configuration information in the **MX_Device.h** file is based on CubeMX configuration.
+> - optional receiver timeout support can be enabled by defining `MX_USARTx_RX_TIMEOUT_VAL` in project
+>   configuration for USART1 through USART15, or `MX_USART21_RX_TIMEOUT_VAL`, `MX_USART22_RX_TIMEOUT_VAL`,
+>   and `MX_USART23_RX_TIMEOUT_VAL` for LPUART1 through LPUART3. The value is expressed in receiver clock periods.
+> - when receiver timeout support is enabled and detected, `ARM_USART_EVENT_RX_TIMEOUT` is reported.
+>   The active HAL receive operation is restarted transparently for the remaining items. Use `GetRxCount()` in
+>   the event callback or shortly after it to determine the number of received items. Reception completion is
+>   reported only after the original receive request has been completed. HAL behavior and DMA counter accuracy
+>   differ between STM32 families; uninterrupted reception and loss-free restart require board-level validation.
 > - **DMA** configuration can differ between devices series so configure DMA **as required by the used device**.
 > - for **DMA** usage on devices with cache, ensure that data buffers for Send and Receive functions
 >   are in **non-cacheable memory**, or ensure that memory for send is updated (**cache clean**) before Send function
@@ -207,10 +218,19 @@ This driver requires the following configuration in CubeMX:
 
 // Driver Version **************************************************************
                                                 //  CMSIS Driver API version           , Driver version
-static  const ARM_DRIVER_VERSION driver_version = { ARM_DRIVER_VERSION_MAJOR_MINOR(2,4), ARM_DRIVER_VERSION_MAJOR_MINOR(3,0) };
+static  const ARM_DRIVER_VERSION driver_version = { ARM_DRIVER_VERSION_MAJOR_MINOR(2,4), ARM_DRIVER_VERSION_MAJOR_MINOR(3,1) };
 // *****************************************************************************
 
 // Compile-time configuration **************************************************
+
+// Receiver timeout configuration. Define MX_USARTx_RX_TIMEOUT_VAL in
+// MX_Device.h to enable it for an instance.
+// The value is specified in receiver clock periods and is limited to 24 bits.
+#if defined(HAL_UART_ERROR_RTO) && defined(UART_RECEIVER_TIMEOUT_ENABLE)
+#define USART_RX_TIMEOUT_SUPPORTED 1U
+#else
+#define USART_RX_TIMEOUT_SUPPORTED 0U
+#endif
 
 // Configuration depending on MX_Device.h
 
@@ -245,6 +265,61 @@ static  const ARM_DRIVER_VERSION driver_version = { ARM_DRIVER_VERSION_MAJOR_MIN
 
 // *****************************************************************************
 
+#ifndef MX_USART1_RX_TIMEOUT_VAL
+#define MX_USART1_RX_TIMEOUT_VAL 0U
+#endif
+#ifndef MX_USART2_RX_TIMEOUT_VAL
+#define MX_USART2_RX_TIMEOUT_VAL 0U
+#endif
+#ifndef MX_USART3_RX_TIMEOUT_VAL
+#define MX_USART3_RX_TIMEOUT_VAL 0U
+#endif
+#ifndef MX_USART4_RX_TIMEOUT_VAL
+#define MX_USART4_RX_TIMEOUT_VAL 0U
+#endif
+#ifndef MX_USART5_RX_TIMEOUT_VAL
+#define MX_USART5_RX_TIMEOUT_VAL 0U
+#endif
+#ifndef MX_USART6_RX_TIMEOUT_VAL
+#define MX_USART6_RX_TIMEOUT_VAL 0U
+#endif
+#ifndef MX_USART7_RX_TIMEOUT_VAL
+#define MX_USART7_RX_TIMEOUT_VAL 0U
+#endif
+#ifndef MX_USART8_RX_TIMEOUT_VAL
+#define MX_USART8_RX_TIMEOUT_VAL 0U
+#endif
+#ifndef MX_USART9_RX_TIMEOUT_VAL
+#define MX_USART9_RX_TIMEOUT_VAL 0U
+#endif
+#ifndef MX_USART10_RX_TIMEOUT_VAL
+#define MX_USART10_RX_TIMEOUT_VAL 0U
+#endif
+#ifndef MX_USART11_RX_TIMEOUT_VAL
+#define MX_USART11_RX_TIMEOUT_VAL 0U
+#endif
+#ifndef MX_USART12_RX_TIMEOUT_VAL
+#define MX_USART12_RX_TIMEOUT_VAL 0U
+#endif
+#ifndef MX_USART13_RX_TIMEOUT_VAL
+#define MX_USART13_RX_TIMEOUT_VAL 0U
+#endif
+#ifndef MX_USART14_RX_TIMEOUT_VAL
+#define MX_USART14_RX_TIMEOUT_VAL 0U
+#endif
+#ifndef MX_USART15_RX_TIMEOUT_VAL
+#define MX_USART15_RX_TIMEOUT_VAL 0U
+#endif
+#ifndef MX_USART21_RX_TIMEOUT_VAL
+#define MX_USART21_RX_TIMEOUT_VAL 0U
+#endif
+#ifndef MX_USART22_RX_TIMEOUT_VAL
+#define MX_USART22_RX_TIMEOUT_VAL 0U
+#endif
+#ifndef MX_USART23_RX_TIMEOUT_VAL
+#define MX_USART23_RX_TIMEOUT_VAL 0U
+#endif
+
 #ifdef  DRIVER_CONFIG_VALID     // Driver code is available only if configuration is valid
 
 // Macros
@@ -261,7 +336,8 @@ static  const ARM_DRIVER_VERSION driver_version = { ARM_DRIVER_VERSION_MAJOR_MIN
 extern  UART_HandleTypeDef      huart##n;                                                                      \
 static        RW_Info_t         usart##n##_rw_info USARTn_SECTION(n);                                          \
 static  const RO_Info_t         usart##n##_ro_info = { &huart##n,                                              \
-                                                       &usart##n##_rw_info                                     \
+                                                       &usart##n##_rw_info,                                    \
+                                                       MX_USART##n##_RX_TIMEOUT_VAL                            \
                                                      };
 
 // Macro to create usart_ro_info and usart_rw_info (for LPUART instances)
@@ -269,7 +345,8 @@ static  const RO_Info_t         usart##n##_ro_info = { &huart##n,               
 extern  UART_HandleTypeDef      hlpuart##lp_n;                                                                 \
 static        RW_Info_t         usart##n##_rw_info USARTn_SECTION(n);                                          \
 static  const RO_Info_t         usart##n##_ro_info = { &hlpuart##lp_n,                                         \
-                                                       &usart##n##_rw_info                                     \
+                                                       &usart##n##_rw_info,                                    \
+                                                       MX_USART##n##_RX_TIMEOUT_VAL                            \
                                                      };
 
 // Macro for declaring functions (for instances)
@@ -334,6 +411,12 @@ typedef struct {
   volatile uint8_t              rx_overflow;            // Receive data overflow detected (cleared on start of next receive operation)
   volatile uint8_t              rx_framing_error;       // Framing error detected on receive (cleared on start of next receive operation)
   volatile uint8_t              rx_parity_error;        // Parity error detected on receive (cleared on start of next receive operation)
+#if (USART_RX_TIMEOUT_SUPPORTED != 0U)
+  volatile uint8_t             *rx_data;                // Active receive buffer
+  volatile uint32_t             rx_size;                // Original receive request size
+  volatile uint32_t             rx_count_base;           // Items received before the latest receive restart
+  volatile uint8_t              rx_active;               // Receive operation active
+#endif
 } RW_Info_t;
 
 // Instance compile-time information (RO)
@@ -341,6 +424,7 @@ typedef struct {
 typedef struct {
   UART_HandleTypeDef           *ptr_huart;              // Pointer to UART handle
   RW_Info_t                    *ptr_rw_info;            // Pointer to run-time information (RW)
+  uint32_t                      rx_timeout_value;       // Receiver timeout in receiver clock periods
 } RO_Info_t;
 
 // Information definitions (for instances)
@@ -462,11 +546,15 @@ static const RO_Info_t * const usart_ro_info_list[] = {
 static const RO_Info_t         *USART_GetInfo          (const UART_HandleTypeDef * const huart);
 static ARM_DRIVER_VERSION       USART_GetVersion       (void);
 static ARM_USART_CAPABILITIES   USARTn_GetCapabilities (const RO_Info_t * const ptr_ro_info);
+static int32_t                  USARTn_ConfigureRxTimeout (const RO_Info_t * const ptr_ro_info);
 static int32_t                  USARTn_Initialize      (const RO_Info_t * const ptr_ro_info, ARM_USART_SignalEvent_t cb_event);
 static int32_t                  USARTn_Uninitialize    (const RO_Info_t * const ptr_ro_info);
 static int32_t                  USARTn_PowerControl    (const RO_Info_t * const ptr_ro_info, ARM_POWER_STATE state);
 static int32_t                  USARTn_Send            (const RO_Info_t * const ptr_ro_info, const void *data, uint32_t num);
 static int32_t                  USARTn_Receive         (const RO_Info_t * const ptr_ro_info,       void *data, uint32_t num);
+#if (USART_RX_TIMEOUT_SUPPORTED != 0U)
+static void                     USARTn_RestartReceiveAfterTimeout (const RO_Info_t * const ptr_ro_info);
+#endif
 static int32_t                  USARTn_Transfer        (const RO_Info_t * const ptr_ro_info, const void *data_out, void *data_in, uint32_t num);
 static uint32_t                 USARTn_GetTxCount      (const RO_Info_t * const ptr_ro_info);
 static uint32_t                 USARTn_GetRxCount      (const RO_Info_t * const ptr_ro_info);
@@ -559,6 +647,40 @@ static const RO_Info_t *USART_GetInfo (const UART_HandleTypeDef * const huart) {
   return ptr_ro_info;
 }
 
+/**
+  \fn          int32_t USARTn_ConfigureRxTimeout (const RO_Info_t * const ptr_ro_info)
+  \brief       Configure the HAL receiver timeout for one USART instance.
+  \param[in]   ptr_ro_info     Pointer to USART RO info structure
+  \return      \ref execution_status
+*/
+static int32_t USARTn_ConfigureRxTimeout (const RO_Info_t * const ptr_ro_info) {
+#if (USART_RX_TIMEOUT_SUPPORTED != 0U)
+#if defined(IS_UART_RECEIVER_TIMEOUT_INSTANCE)
+  if (!IS_UART_RECEIVER_TIMEOUT_INSTANCE(ptr_ro_info->ptr_huart->Instance)) {
+    return ARM_DRIVER_OK;
+  }
+#endif
+  if (ptr_ro_info->rx_timeout_value != 0U) {
+    if (ptr_ro_info->rx_timeout_value > 0xFFFFFFU) {
+      return ARM_DRIVER_ERROR_PARAMETER;
+    }
+
+    HAL_UART_ReceiverTimeout_Config(ptr_ro_info->ptr_huart, ptr_ro_info->rx_timeout_value);
+    if (HAL_UART_EnableReceiverTimeout(ptr_ro_info->ptr_huart) != HAL_OK) {
+      return ARM_DRIVER_ERROR;
+    }
+  } else {
+    if (HAL_UART_DisableReceiverTimeout(ptr_ro_info->ptr_huart) != HAL_OK) {
+      return ARM_DRIVER_ERROR;
+    }
+  }
+#else
+  (void)ptr_ro_info;
+#endif
+
+  return ARM_DRIVER_OK;
+}
+
 // Driver functions ************************************************************
 
 /**
@@ -607,6 +729,20 @@ static ARM_USART_CAPABILITIES USARTn_GetCapabilities (const RO_Info_t * const pt
       break;
   }
   driver_capabilities.event_tx_complete = 1U;
+#if (USART_RX_TIMEOUT_SUPPORTED != 0U)
+#if defined(IS_UART_RECEIVER_TIMEOUT_INSTANCE)
+  if (IS_UART_RECEIVER_TIMEOUT_INSTANCE(ptr_ro_info->ptr_huart->Instance) &&
+      (ptr_ro_info->rx_timeout_value != 0U) &&
+      (ptr_ro_info->rx_timeout_value <= 0xFFFFFFU)) {
+    driver_capabilities.event_rx_timeout = 1U;
+  }
+#else
+  if ((ptr_ro_info->rx_timeout_value != 0U) &&
+      (ptr_ro_info->rx_timeout_value <= 0xFFFFFFU)) {
+    driver_capabilities.event_rx_timeout = 1U;
+  }
+#endif
+#endif
 
   return driver_capabilities;
 }
@@ -676,6 +812,10 @@ static int32_t USARTn_PowerControl (const RO_Info_t * const ptr_ro_info, ARM_POW
         return ARM_DRIVER_ERROR;
       }
 
+      if (USARTn_ConfigureRxTimeout(ptr_ro_info) != ARM_DRIVER_OK) {
+        return ARM_DRIVER_ERROR;
+      }
+
       // Set driver status to powered
       ptr_ro_info->ptr_rw_info->drv_status.powered = 1U;
       break;
@@ -701,6 +841,12 @@ static int32_t USARTn_PowerControl (const RO_Info_t * const ptr_ro_info, ARM_POW
       ptr_ro_info->ptr_rw_info->rx_overflow      = 0U;
       ptr_ro_info->ptr_rw_info->rx_framing_error = 0U;
       ptr_ro_info->ptr_rw_info->rx_parity_error  = 0U;
+#if (USART_RX_TIMEOUT_SUPPORTED != 0U)
+      ptr_ro_info->ptr_rw_info->rx_data       = NULL;
+      ptr_ro_info->ptr_rw_info->rx_size       = 0U;
+      ptr_ro_info->ptr_rw_info->rx_count_base = 0U;
+      ptr_ro_info->ptr_rw_info->rx_active     = 0U;
+#endif
       break;
 
     case ARM_POWER_LOW:
@@ -775,6 +921,13 @@ static int32_t USARTn_Send (const RO_Info_t * const ptr_ro_info, const void *dat
 static int32_t USARTn_Receive (const RO_Info_t * const ptr_ro_info, void *data, uint32_t num) {
   HAL_StatusTypeDef receive_status;
   int32_t           ret;
+#if (USART_RX_TIMEOUT_SUPPORTED != 0U)
+  uint8_t           timeout_receive;
+  volatile uint8_t *old_rx_data;
+  uint32_t          old_rx_size;
+  uint32_t          old_rx_count_base;
+  uint8_t           old_rx_active;
+#endif
 
   if ((data == NULL) || (num == 0U) || (num > (uint32_t)UINT16_MAX)) {
     // If any parameter is invalid
@@ -789,6 +942,30 @@ static int32_t USARTn_Receive (const RO_Info_t * const ptr_ro_info, void *data, 
   ptr_ro_info->ptr_rw_info->rx_overflow      = 0U;
   ptr_ro_info->ptr_rw_info->rx_framing_error = 0U;
   ptr_ro_info->ptr_rw_info->rx_parity_error  = 0U;
+
+#if (USART_RX_TIMEOUT_SUPPORTED != 0U)
+  timeout_receive = (ptr_ro_info->rx_timeout_value != 0U);
+#if defined(IS_UART_RECEIVER_TIMEOUT_INSTANCE)
+  timeout_receive = (timeout_receive != 0U) &&
+                    (IS_UART_RECEIVER_TIMEOUT_INSTANCE(ptr_ro_info->ptr_huart->Instance) != 0U);
+#endif
+
+  if (timeout_receive != 0U) {
+    if (USARTn_GetStatus(ptr_ro_info).rx_busy != 0U) {
+      return ARM_DRIVER_ERROR_BUSY;
+    }
+
+    old_rx_data       = ptr_ro_info->ptr_rw_info->rx_data;
+    old_rx_size       = ptr_ro_info->ptr_rw_info->rx_size;
+    old_rx_count_base = ptr_ro_info->ptr_rw_info->rx_count_base;
+    old_rx_active     = ptr_ro_info->ptr_rw_info->rx_active;
+
+    ptr_ro_info->ptr_rw_info->rx_data       = (volatile uint8_t *)data;
+    ptr_ro_info->ptr_rw_info->rx_size       = num;
+    ptr_ro_info->ptr_rw_info->rx_count_base = 0U;
+    ptr_ro_info->ptr_rw_info->rx_active     = 1U;
+  }
+#endif
 
   // Start the reception
   if (ptr_ro_info->ptr_huart->hdmarx != NULL) { // If DMA is used for Rx
@@ -816,6 +993,15 @@ static int32_t USARTn_Receive (const RO_Info_t * const ptr_ro_info, void *data, 
       ret = ARM_DRIVER_ERROR;
       break;
   }
+
+#if (USART_RX_TIMEOUT_SUPPORTED != 0U)
+  if ((timeout_receive != 0U) && (receive_status != HAL_OK)) {
+    ptr_ro_info->ptr_rw_info->rx_data       = old_rx_data;
+    ptr_ro_info->ptr_rw_info->rx_size       = old_rx_size;
+    ptr_ro_info->ptr_rw_info->rx_count_base = old_rx_count_base;
+    ptr_ro_info->ptr_rw_info->rx_active     = old_rx_active;
+  }
+#endif
 
   return ret;
 }
@@ -889,6 +1075,9 @@ static uint32_t USARTn_GetRxCount (const RO_Info_t * const ptr_ro_info) {
   }
 
   cnt = (uint32_t)ptr_ro_info->ptr_huart->RxXferSize - cnt_xferred;
+#if (USART_RX_TIMEOUT_SUPPORTED != 0U)
+  cnt += ptr_ro_info->ptr_rw_info->rx_count_base;
+#endif
 
   return cnt;
 }
@@ -927,6 +1116,12 @@ static int32_t USARTn_Control (const RO_Info_t * const ptr_ro_info, uint32_t con
     if (HAL_UART_AbortReceive(ptr_ro_info->ptr_huart) != HAL_OK) {
       return ARM_DRIVER_ERROR;
     }
+#if (USART_RX_TIMEOUT_SUPPORTED != 0U)
+    ptr_ro_info->ptr_rw_info->rx_data       = NULL;
+    ptr_ro_info->ptr_rw_info->rx_size       = 0U;
+    ptr_ro_info->ptr_rw_info->rx_count_base = 0U;
+    ptr_ro_info->ptr_rw_info->rx_active     = 0U;
+#endif
     if (ptr_ro_info->ptr_huart->hdmarx == NULL) {
       // If DMA is not used for Rx, clear RxXferSize for GetRxCount to work properly
       ptr_ro_info->ptr_huart->RxXferSize = 0U;
@@ -1174,6 +1369,10 @@ static int32_t USARTn_Control (const RO_Info_t * const ptr_ro_info, uint32_t con
     return ARM_DRIVER_ERROR;
   }
 
+  if (USARTn_ConfigureRxTimeout(ptr_ro_info) != ARM_DRIVER_OK) {
+    return ARM_DRIVER_ERROR;
+  }
+
   // Set driver status to configured
   ptr_ro_info->ptr_rw_info->drv_status.configured = 1U;
 
@@ -1260,6 +1459,43 @@ static ARM_USART_MODEM_STATUS USART_GetModemStatus (void) {
 
 // HAL callback functions ******************************************************
 
+#if (USART_RX_TIMEOUT_SUPPORTED != 0U)
+/**
+  \brief Restart a receive operation after HAL reports receiver timeout.
+  \param[in] ptr_ro_info Pointer to USART RO info structure
+*/
+static void USARTn_RestartReceiveAfterTimeout (const RO_Info_t * const ptr_ro_info) {
+  uint32_t rx_count;
+  uint32_t rx_remaining;
+  uint32_t item_size;
+  uint8_t *rx_data;
+  HAL_StatusTypeDef receive_status;
+
+  rx_count = USARTn_GetRxCount(ptr_ro_info);
+  if (rx_count >= ptr_ro_info->ptr_rw_info->rx_size) {
+    ptr_ro_info->ptr_rw_info->rx_active = 0U;
+    return;
+  }
+
+  rx_remaining = ptr_ro_info->ptr_rw_info->rx_size - rx_count;
+  item_size = ((ptr_ro_info->ptr_huart->Init.WordLength == UART_WORDLENGTH_9B) &&
+               (ptr_ro_info->ptr_huart->Init.Parity == UART_PARITY_NONE)) ? 2U : 1U;
+  rx_data = (uint8_t *)ptr_ro_info->ptr_rw_info->rx_data + (rx_count * item_size);
+  ptr_ro_info->ptr_rw_info->rx_count_base = rx_count;
+  ptr_ro_info->ptr_rw_info->rx_active     = 1U;
+
+  if (ptr_ro_info->ptr_huart->hdmarx != NULL) {
+    receive_status = HAL_UART_Receive_DMA(ptr_ro_info->ptr_huart, rx_data, (uint16_t)rx_remaining);
+  } else {
+    receive_status = HAL_UART_Receive_IT(ptr_ro_info->ptr_huart, rx_data, (uint16_t)rx_remaining);
+  }
+
+  if (receive_status != HAL_OK) {
+    ptr_ro_info->ptr_rw_info->rx_active = 0U;
+  }
+}
+#endif
+
 /**
   \fn          void HAL_UART_TxCpltCallback (UART_HandleTypeDef *huart)
   \brief       Tx Transfer completed callback.
@@ -1299,6 +1535,11 @@ void HAL_UART_RxCpltCallback (UART_HandleTypeDef *huart) {
   if (ptr_ro_info->ptr_rw_info == NULL) {
     return;
   }
+#if (USART_RX_TIMEOUT_SUPPORTED != 0U)
+  ptr_ro_info->ptr_rw_info->rx_data   = NULL;
+  ptr_ro_info->ptr_rw_info->rx_size   = 0U;
+  ptr_ro_info->ptr_rw_info->rx_active = 0U;
+#endif
   if (ptr_ro_info->ptr_rw_info->cb_event == NULL) {
     return;
   }
@@ -1342,6 +1583,19 @@ void HAL_UART_ErrorCallback (UART_HandleTypeDef *huart) {
     event |= ARM_USART_EVENT_RX_OVERFLOW;
     ptr_ro_info->ptr_rw_info->rx_overflow = 1U;
   }
+
+#if (USART_RX_TIMEOUT_SUPPORTED != 0U)
+  if (((error & HAL_UART_ERROR_RTO) != 0U) &&
+      (ptr_ro_info->ptr_rw_info->rx_active != 0U)) {
+#if defined(IS_UART_RECEIVER_TIMEOUT_INSTANCE)
+    if (IS_UART_RECEIVER_TIMEOUT_INSTANCE(ptr_ro_info->ptr_huart->Instance))
+#endif
+    {
+      event |= ARM_USART_EVENT_RX_TIMEOUT;
+      USARTn_RestartReceiveAfterTimeout(ptr_ro_info);
+    }
+  }
+#endif
 
   if ((ptr_ro_info->ptr_rw_info->cb_event != NULL) && (event != 0U)) {
     ptr_ro_info->ptr_rw_info->cb_event(event);
