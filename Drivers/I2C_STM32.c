@@ -72,7 +72,13 @@ __Functional__ deviations:
     - maximum number of data bytes supported by HAL with a single transmit request is 65535.
   - MasterReceive and SlaveReceive:
     - maximum number of data bytes supported by HAL with a single receive request is 65535.
-
+- Control:
+  - Setting ARM_I2C_OWN_ADDRESS to 0 disables both own
+    addresses and dual address mode.
+  - Subsequently setting a non-zero own address enables
+    only the first own address.
+  - If a second own address is required, it must be
+    reconfigured through the STM32 HAL configuration.
 # CubeMX Configuration
 
 This driver requires the following configuration in CubeMX:
