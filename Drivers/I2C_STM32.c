@@ -72,7 +72,13 @@ __Functional__ deviations:
     - maximum number of data bytes supported by HAL with a single transmit request is 65535.
   - MasterReceive and SlaveReceive:
     - maximum number of data bytes supported by HAL with a single receive request is 65535.
-
+- Control:
+  - Setting ARM_I2C_OWN_ADDRESS to 0 disables both own
+    addresses and dual address mode.
+  - Subsequently setting a non-zero own address enables
+    only the first own address.
+  - If a second own address is required, it must be
+    reconfigured through the STM32 HAL configuration.
 # CubeMX Configuration
 
 This driver requires the following configuration in CubeMX:
@@ -444,9 +450,10 @@ typedef struct {
 
 // Driver status
 typedef struct {
-  uint8_t                       initialized  : 1;       // Initialized status: 0 - not initialized, 1 - initialized
-  uint8_t                       powered      : 1;       // Power status:       0 - not powered,     1 - powered
-  uint8_t                       reserved     : 6;       // Reserved (for padding)
+  uint8_t                       initialized    : 1;     // Initialized status: 0 - not initialized, 1 - initialized
+  uint8_t                       powered        : 1;     // Power status:       0 - not powered,     1 - powered
+  uint8_t                       slave_disabled : 1;     // Slave address disabled by ARM_I2C_OWN_ADDRESS
+  uint8_t                       reserved       : 5;     // Reserved (for padding)
 } DriverStatus_t;
 
 // Instance run-time information (RW)
@@ -873,6 +880,29 @@ static int32_t I2Cn_Uninitialize (const RO_Info_t * const ptr_ro_info) {
 }
 
 /**
+  \fn          void I2Cn_DisableOwnAddress (const RO_Info_t * const ptr_ro_info)
+  \brief       Disable own address recognition and clear slave address configuration.
+  \param[in]   ptr_ro_info   Pointer to I2C RO info structure (RO_Info_t)
+*/
+static void I2Cn_DisableOwnAddress (const RO_Info_t * const ptr_ro_info) {
+  I2C_HandleTypeDef *ptr_hi2c = ptr_ro_info->ptr_hi2c;
+
+  ptr_hi2c->Init.OwnAddress1     = 0U;
+  ptr_hi2c->Init.OwnAddress2     = 0U;
+  ptr_hi2c->Init.GeneralCallMode = I2C_GENERALCALL_DISABLE;
+  ptr_hi2c->Init.DualAddressMode = I2C_DUALADDRESS_DISABLE;
+
+#ifdef I2C_VARIANT_TIMINGR
+  ptr_hi2c->Instance->OAR1 &= ~I2C_OAR1_OA1EN;
+  ptr_hi2c->Instance->OAR2 &= ~I2C_OAR2_OA2EN;
+  ptr_hi2c->Instance->CR1  &= ~I2C_CR1_GCEN;
+#else
+  ptr_hi2c->Instance->OAR2 &= ~I2C_OAR2_ENDUAL;
+  ptr_hi2c->Instance->CR1  &= ~(I2C_CR1_ACK | I2C_CR1_ENGC);
+#endif
+}
+
+/**
   \fn          int32_t I2Cn_PowerControl (const RO_Info_t * const ptr_ro_info, ARM_POWER_STATE state)
   \brief       Control I2C Interface Power.
   \param[in]   ptr_ro_info   Pointer to I2C RO info structure (RO_Info_t)
@@ -922,6 +952,10 @@ static int32_t I2Cn_PowerControl (const RO_Info_t * const ptr_ro_info, ARM_POWER
         return ARM_DRIVER_ERROR;
       }
 #endif
+
+      if (ptr_ro_info->ptr_rw_info->drv_status.slave_disabled != 0U) {
+        I2Cn_DisableOwnAddress(ptr_ro_info);
+      }
 
       // Set driver status to powered
       ptr_ro_info->ptr_rw_info->drv_status.powered = 1U;
@@ -1339,9 +1373,15 @@ static int32_t I2Cn_Control (const RO_Info_t * const ptr_ro_info, uint32_t contr
   switch (control) {
     case ARM_I2C_OWN_ADDRESS:                   // Set Own Slave Address; arg = address
       if (arg == 0U) {                          // Disable Slave
-        if (HAL_I2C_DisableListen_IT(ptr_ro_info->ptr_hi2c) != HAL_OK) {
+        if (HAL_I2C_GetState(ptr_ro_info->ptr_hi2c) == HAL_I2C_STATE_LISTEN) {
+          if (HAL_I2C_DisableListen_IT(ptr_ro_info->ptr_hi2c) != HAL_OK) {
+            return ARM_DRIVER_ERROR;
+          }
+        } else if (HAL_I2C_GetState(ptr_ro_info->ptr_hi2c) != HAL_I2C_STATE_READY) {
           return ARM_DRIVER_ERROR;
         }
+        I2Cn_DisableOwnAddress(ptr_ro_info);
+        ptr_ro_info->ptr_rw_info->drv_status.slave_disabled = 1U;
       } else {                                  // Set Slave address
         if ((arg & ARM_I2C_ADDRESS_GC) != 0U) {
           // Enable general call
@@ -1388,6 +1428,7 @@ static int32_t I2Cn_Control (const RO_Info_t * const ptr_ro_info, uint32_t contr
         if (HAL_I2C_EnableListen_IT(ptr_ro_info->ptr_hi2c) != HAL_OK) {
           return ARM_DRIVER_ERROR;
         }
+        ptr_ro_info->ptr_rw_info->drv_status.slave_disabled = 0U;
       }
       break;
 
@@ -1468,6 +1509,11 @@ static int32_t I2Cn_Control (const RO_Info_t * const ptr_ro_info, uint32_t contr
         return ARM_DRIVER_ERROR;
       }
 #endif
+
+      if (ptr_ro_info->ptr_rw_info->drv_status.slave_disabled != 0U) {
+        I2Cn_DisableOwnAddress(ptr_ro_info);
+      }
+
       break;
 
     case ARM_I2C_BUS_CLEAR:
